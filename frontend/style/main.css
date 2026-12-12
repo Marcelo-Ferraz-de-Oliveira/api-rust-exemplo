@@ -1,0 +1,5 @@
+/* Configuração do Tailwind CSS v4, sem regras de estilo próprias: importa o Tailwind, indica onde
+   procurar as classes usadas (no código Rust) e carrega o daisyUI, baixado na compilação. */
+@import "tailwindcss" source(none);
+@source "../src/**/*.rs";
+@plugin "./daisyui.mjs";

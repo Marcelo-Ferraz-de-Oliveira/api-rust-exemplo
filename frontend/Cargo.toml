@@ -1,0 +1,90 @@
+# Manifesto do frontend em Rust (Leptos) da API de tarefas.
+# O mesmo código é compilado duas vezes pelo cargo-leptos:
+# - como servidor (feature "ssr"): gera o HTML da página e atende as funções de servidor;
+# - como WebAssembly (feature "hydrate"): roda no navegador e torna a página interativa.
+
+[package]
+# Nome do pacote; também é o nome do executável do servidor e dos arquivos .js/.wasm gerados.
+name = "api-rust-frontend"
+# Versão do frontend.
+version = "0.1.0"
+# Edição da linguagem Rust usada.
+edition = "2021"
+# Descrição curta.
+description = "Frontend em Rust (Leptos + Tailwind + daisyUI) para a API de tarefas"
+# Licença do código.
+license = "MIT"
+
+[lib]
+# cdylib: biblioteca dinâmica, formato exigido para gerar o WebAssembly do navegador.
+# rlib: biblioteca Rust comum, usada pelo executável do servidor (src/main.rs).
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# leptos: framework web reativo. Descreve a interface em Rust, renderiza o HTML no servidor,
+# "hidrata" a página no navegador (liga os eventos ao HTML já recebido) e oferece as funções de
+# servidor (#[server]), que o navegador chama como se fossem funções locais.
+leptos = "0.8"
+# leptos_axum: integra o Leptos ao axum (servidor HTTP): rotas das páginas, funções de servidor
+# e entrega dos arquivos estáticos (.js, .wasm, .css). Só no servidor.
+leptos_axum = { version = "0.8", optional = true }
+# axum: framework HTTP sobre o qual o servidor do frontend roda. Só no servidor.
+axum = { version = "0.8", optional = true }
+# tokio: runtime assíncrono do servidor (rede, sinais de desligamento). Só no servidor.
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal"], optional = true }
+# reqwest: cliente HTTP que as funções de servidor usam para chamar a API de tarefas.
+# Sem TLS, porque a chamada vai pela rede interna do Docker. Só no servidor.
+reqwest = { version = "0.12", default-features = false, features = ["json"], optional = true }
+# serde: converte as structs (Tarefa) de e para JSON e para o formato das funções de servidor.
+serde = { version = "1", features = ["derive"] }
+# wasm-bindgen: ponte entre o WebAssembly e o JavaScript do navegador; exporta a função
+# hydrate para ser chamada quando a página carrega. Só no navegador.
+wasm-bindgen = { version = "0.2", optional = true }
+# console_error_panic_hook: mostra no console do navegador as mensagens de pânico do Rust,
+# em vez de um erro genérico de WebAssembly. Só no navegador.
+console_error_panic_hook = { version = "0.1", optional = true }
+
+[features]
+# Compilação para o navegador (WebAssembly).
+hydrate = ["leptos/hydrate", "dep:wasm-bindgen", "dep:console_error_panic_hook"]
+# Compilação do servidor.
+ssr = ["leptos/ssr", "dep:leptos_axum", "dep:axum", "dep:tokio", "dep:reqwest"]
+
+[profile.release]
+# Remove símbolos de depuração do executável.
+strip = true
+# Otimiza o programa inteiro no momento da ligação.
+lto = true
+# Uma unidade de compilação, para otimizar mais.
+codegen-units = 1
+
+# Perfil usado só para o WebAssembly: prioriza tamanho pequeno, que é o que o navegador baixa.
+[profile.wasm-release]
+inherits = "release"
+# Otimiza para tamanho.
+opt-level = "z"
+# Em pânico, aborta em vez de desenrolar a pilha (gera menos código).
+panic = "abort"
+
+# Configuração do cargo-leptos, a ferramenta que compila servidor, WebAssembly e CSS juntos.
+[package.metadata.leptos]
+# Nome dos arquivos gerados em /pkg (api-rust-frontend.js, .wasm e .css).
+output-name = "api-rust-frontend"
+# Pasta onde ficam os arquivos públicos servidos ao navegador.
+site-root = "target/site"
+# Subpasta dos arquivos gerados dentro de site-root.
+site-pkg-dir = "pkg"
+# Configuração do Tailwind (v4): só importa o Tailwind e o plugin daisyUI, sem regras próprias.
+tailwind-input-file = "style/main.css"
+# Endereço e porta do servidor no desenvolvimento local (em produção vêm de LEPTOS_SITE_ADDR).
+site-addr = "127.0.0.1:3000"
+# Porta do recarregamento automático no desenvolvimento (cargo leptos watch).
+reload-port = 3001
+# Features do executável do servidor.
+bin-features = ["ssr"]
+bin-default-features = false
+# Features da biblioteca compilada para WebAssembly.
+lib-features = ["hydrate"]
+lib-default-features = false
+# Perfil de compilação do WebAssembly em release.
+lib-profile-release = "wasm-release"

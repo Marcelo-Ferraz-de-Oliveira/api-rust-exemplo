@@ -1,0 +1,4 @@
+# Saída da compilação (servidor, WebAssembly e CSS gerados).
+/target
+# Plugin do daisyUI, baixado na compilação (versão fixa no Dockerfile).
+/style/daisyui.mjs

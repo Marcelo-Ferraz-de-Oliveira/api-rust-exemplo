@@ -39,6 +39,25 @@ docker run --rm -p 8080:8080 api-rust-exemplo
 
 A imagem final tem só o binário estático sobre Alpine e roda com usuário sem privilégios.
 
+## Frontend (Leptos)
+
+A pasta [`frontend/`](frontend) tem uma interface web para a API, escrita só em Rust com o [Leptos](https://leptos.dev), sem arquivos HTML, CSS ou JavaScript escritos à mão:
+
+- A página é montada com a sintaxe de funções do Leptos (`html::div().child(...)`), inclusive o documento HTML (`shell`).
+- O servidor gera o HTML e o navegador o torna interativo com WebAssembly (hidratação).
+- A aparência vem do [Tailwind CSS](https://tailwindcss.com) e do [daisyUI](https://daisyui.com): as classes ficam no código Rust, e `style/main.css` só configura o Tailwind (importa, indica os arquivos `.rs` e carrega o plugin daisyUI, baixado na compilação).
+- O navegador não fala com a API: ele chama funções de servidor do Leptos, e o servidor do frontend chama a API pelo endereço em `API_URL`.
+
+Com Docker:
+
+```sh
+cd frontend
+docker build -t api-rust-frontend .
+docker run --rm -p 3000:8080 -e API_URL=http://endereco-da-api:8080 api-rust-frontend
+```
+
+Sem Docker, com `rustup target add wasm32-unknown-unknown`, `cargo install cargo-leptos` e o [`daisyui.mjs`](https://github.com/saadeghi/daisyui/releases) salvo em `frontend/style/`: `cargo leptos watch` dentro de `frontend/`.
+
 ## Licença
 
 MIT. Veja [LICENSE](LICENSE).
