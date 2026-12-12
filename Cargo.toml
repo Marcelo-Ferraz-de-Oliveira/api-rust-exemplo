@@ -1,23 +1,52 @@
+# Manifesto do projeto para o Cargo, o gerenciador de pacotes e de compilação do Rust.
+# Aqui ficam o nome do programa, as bibliotecas (crates) de que ele depende e as opções de compilação.
+
 [package]
+# Nome do pacote; também é o nome do executável gerado em target/release/.
 name = "api-rust-exemplo"
+# Versão do projeto, no formato de versionamento semântico (maior.menor.correção).
 version = "0.1.0"
+# Edição da linguagem Rust usada para compilar o código (conjunto de regras da linguagem).
 edition = "2021"
+# Descrição curta do projeto.
 description = "API REST de exemplo em Rust (axum) com documentação OpenAPI e Swagger UI"
+# Licença do código.
 license = "MIT"
 
 [dependencies]
+# axum: framework web para criar APIs HTTP. Faz o roteamento (qual função atende cada caminho e
+# método), extrai dados da requisição (caminho, corpo JSON, estado compartilhado) e monta as respostas.
 axum = "0.8"
+# tokio: runtime assíncrono. Executa as tarefas concorrentes (cada requisição), cuida da rede (TCP),
+# dos sinais do sistema operacional (Ctrl+C, SIGTERM) e oferece travas assíncronas (RwLock).
+# As "features" ligam só as partes usadas, para compilar menos código.
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal", "sync"] }
+# serde: biblioteca de serialização. Com "derive", gera automaticamente o código que converte as
+# structs do programa para outros formatos e de volta (aqui, JSON).
 serde = { version = "1", features = ["derive"] }
+# serde_json: implementação do formato JSON para o serde (ler e escrever JSON).
 serde_json = "1"
+# utoipa: gera a especificação OpenAPI (a descrição formal da API) a partir do próprio código,
+# por meio de anotações nas funções e nas structs.
 utoipa = "5"
+# utoipa-swagger-ui: serve a interface web Swagger UI, que lê a especificação OpenAPI e permite
+# testar a API pelo navegador. "axum" integra com o axum; "vendored" embute os arquivos do Swagger UI
+# no binário, sem baixar nada da Internet durante a compilação ou a execução.
 utoipa-swagger-ui = { version = "9", features = ["axum", "vendored"] }
 
 [dev-dependencies]
+# Bibliotecas usadas só nos testes (não entram no executável final).
+# tower: biblioteca de serviços e middlewares sobre a qual o axum é construído. A feature "util"
+# traz o método oneshot, que envia uma requisição direto ao roteador, sem abrir porta de rede.
 tower = { version = "0.5", features = ["util"] }
+# http-body-util: utilitários para ler o corpo das respostas HTTP (juntar os pedaços em bytes).
 http-body-util = "0.1"
 
 [profile.release]
+# Opções da compilação de produção (cargo build --release).
+# Remove os símbolos de depuração do executável, deixando-o menor.
 strip = true
+# Otimização no momento da ligação (link time optimization): otimiza o programa inteiro de uma vez.
 lto = true
+# Compila em uma única unidade, o que permite mais otimizações (compilação mais lenta, binário melhor).
 codegen-units = 1
