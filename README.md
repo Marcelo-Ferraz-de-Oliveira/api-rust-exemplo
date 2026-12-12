@@ -37,7 +37,7 @@ docker build -t api-rust-exemplo .
 docker run --rm -p 8080:8080 api-rust-exemplo
 ```
 
-A imagem final tem só o binário estático sobre Alpine e roda com usuário sem privilégios.
+A imagem final é vazia (`scratch`): tem só o binário estático (compilado para musl) e roda com usuário sem privilégios. Como não há `wget` nem `curl` na imagem, a verificação de saúde do Docker é feita pelo próprio executável (`/api saude`).
 
 ## Frontend (Leptos)
 
@@ -55,6 +55,8 @@ cd frontend
 docker build -t api-rust-frontend .
 docker run --rm -p 3000:8080 -e API_URL=http://endereco-da-api:8080 api-rust-frontend
 ```
+
+A imagem final também é vazia (`scratch`): o servidor é compilado para musl (executável estático), e a imagem leva só ele e os arquivos públicos (`/site`).
 
 Sem Docker, com `rustup target add wasm32-unknown-unknown`, `cargo install cargo-leptos` e o [`daisyui.mjs`](https://github.com/saadeghi/daisyui/releases) salvo em `frontend/style/`: `cargo leptos watch` dentro de `frontend/`.
 

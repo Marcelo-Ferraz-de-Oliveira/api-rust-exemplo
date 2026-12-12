@@ -1,7 +1,10 @@
-# Imagem da API de exemplo em Rust: binário estático (musl) numa imagem Alpine mínima,
-# executado por usuário sem privilégios. A porta vem da variável PORTA (padrão 8080).
+# Imagem da API de exemplo em Rust: binário estático (musl) numa imagem vazia (scratch), sem
+# sistema operacional, shell ou ferramentas; só o executável. A porta vem da variável PORTA
+# (padrão 8080).
 
 # --- Estágio 1: compilação -------------------------------------------------------------------------
+# No Alpine o Rust compila para musl e gera, por padrão, um executável estático, que não depende
+# de nenhuma biblioteca do sistema e por isso roda numa imagem vazia.
 FROM rust:1-alpine AS compilacao
 RUN apk add --no-cache musl-dev
 WORKDIR /src
@@ -16,10 +19,13 @@ COPY src src
 RUN touch src/main.rs && cargo build --release --locked
 
 # --- Estágio 2: execução ---------------------------------------------------------------------------
-FROM alpine:3.21
-RUN addgroup -S -g 10001 app && adduser -S -u 10001 -G app app
-COPY --from=compilacao /src/target/release/api-rust-exemplo /usr/local/bin/api
-USER app
+FROM scratch
+COPY --from=compilacao /src/target/release/api-rust-exemplo /api
+# Usuário sem privilégios, informado pelo número (scratch não tem /etc/passwd).
+USER 10001:10001
 EXPOSE 8080
-HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://127.0.0.1:8080/health || exit 1
-ENTRYPOINT ["/usr/local/bin/api"]
+# Sem wget ou curl na imagem: o próprio executável faz a verificação de saúde. Durante os
+# primeiros 10 s, verifica a cada segundo, para o contêiner ficar "healthy" logo (o Traefik só
+# encaminha tráfego para contêineres saudáveis).
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --start-interval=1s CMD ["/api", "saude"]
+ENTRYPOINT ["/api"]

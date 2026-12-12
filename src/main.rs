@@ -348,8 +348,38 @@ async fn sinal_de_desligamento() {
     }
 }
 
+/// Verificação de saúde feita pelo próprio executável, usada pelo HEALTHCHECK do Docker.
+/// A imagem é `scratch` (vazia, sem shell, wget ou curl), então o contêiner roda
+/// `/api saude`, que chama GET /health na porta local e diz se a resposta foi 200.
+/// Usa só a biblioteca padrão, com conexão TCP e uma requisição HTTP escrita à mão.
+fn api_esta_saudavel(porta: u16) -> bool {
+    // Read e Write: métodos para ler e escrever na conexão TCP.
+    use std::io::{Read, Write};
+    // Duration: tempo limite de cada etapa; TcpStream: conexão TCP de cliente.
+    use std::{net::TcpStream, time::Duration};
+
+    // Tempo máximo para conectar, enviar e receber, para o teste nunca ficar preso.
+    let limite = Duration::from_secs(2);
+    // Endereço local da API, na mesma porta em que o servidor escuta.
+    let endereco = SocketAddr::from(([127, 0, 0, 1], porta));
+    // Etapas do teste; qualquer erro de rede vira "não saudável".
+    let resultado = (|| -> std::io::Result<bool> {
+        // Conexão com a API.
+        let mut conexao = TcpStream::connect_timeout(&endereco, limite)?;
+        conexao.set_read_timeout(Some(limite))?;
+        conexao.set_write_timeout(Some(limite))?;
+        conexao.write_all(b"GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")?;
+        // Resposta HTTP completa, como texto.
+        let mut resposta = String::new();
+        conexao.read_to_string(&mut resposta)?;
+        Ok(resposta.starts_with("HTTP/1.1 200"))
+    })();
+    matches!(resultado, Ok(true))
+}
+
 /// Ponto de entrada do programa. A macro #[tokio::main] cria o runtime assíncrono do tokio
-/// e executa esta função dentro dele.
+/// e executa esta função dentro dele. Com o argumento `saude`, só faz a verificação de saúde
+/// e termina com código 0 (saudável) ou 1 (com problema).
 #[tokio::main]
 async fn main() {
     // Porta HTTP, lida da variável de ambiente PORTA; usa 8080 se ela não existir ou for inválida.
@@ -357,6 +387,11 @@ async fn main() {
         .ok()
         .and_then(|p| p.parse().ok())
         .unwrap_or(8080);
+    // Primeiro argumento da linha de comando, se houver (por exemplo, "saude").
+    let comando = std::env::args().nth(1);
+    if comando.as_deref() == Some("saude") {
+        std::process::exit(if api_esta_saudavel(porta) { 0 } else { 1 });
+    }
     // Endereço em que o servidor escuta: todas as interfaces de rede (0.0.0.0) na porta escolhida.
     let endereco = SocketAddr::from(([0, 0, 0, 0], porta));
     // Socket TCP aberto nesse endereço, pronto para receber conexões.
